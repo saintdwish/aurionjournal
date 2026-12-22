@@ -88,6 +88,7 @@ esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'
 cur=()=>S.a.find(a=>a.id===S.cur),mine=()=>S.t.filter(t=>t.a===S.cur),
 cl2=n=>n<0?'r':'g',col=p=>p<.7?'var(--g)':p<.9?'var(--y)':'var(--r)';
 // Template rules. Sumber firm berbeda-beda: selalu cek ulang ke situs resmi.
+const SZ=[2500,5000,10000,20000,50000,100000];
 const T={
 'The5ers':{p:{
 'Hyper Growth (1 step)':{ph:[10],d:3,m:6,t:'static',md:0,n:'Daily loss 3% = pause. Max loss 6% static.'},
@@ -95,6 +96,14 @@ const T={
 'High Stakes (2 step)':{ph:[8,5],d:5,m:10,t:'static',md:0,n:'Sumber berbeda soal target phase 1 (8% / 10%) dan static / trailing. Cek situs resmi.'},
 'Bootcamp (3 step)':{ph:[6,6,6],d:3,m:5,t:'static',md:0,n:'Max loss 5% (funded 4%). Sumber berbeda soal static / trailing.'}}},
 'FTMO':{p:{'Challenge (2 step)':{ph:[10,5],d:5,m:10,t:'static',md:4,n:'Belum diverifikasi dari situs resmi. Cek dulu.'}}},
+'Propanium':{p:{
+'Boost':{ph:[5,0],d:3,m:10,t:'static',md:0,sz:SZ,n:'Bayar setelah lulus. Smart Exit 1.5% floating loss. Daily profit cap funded 4%. Daily DD reset 00:00 UTC.'},
+'Flash':{ph:[8,0],d:6,m:6,t:'soft',sa:6,md:0,sz:SZ,n:'Forex + XAUUSD, leverage 1:30. Soft trail (akun beli setelah 15 Okt 2026): setelah profit 6% batas loss naik ke saldo awal, lalu +25% profit di atas buffer. Smart Exit 3%. Cap funded 5%.'},
+'Instant':{ph:[0],d:3,m:8,t:'soft',sa:7,md:0,sz:SZ,n:'Langsung funded. Soft trail setelah profit 7% (akun beli setelah 15 Okt 2026). Smart Exit 1%. Cap funded 4%.'},
+'Instant Classic':{ph:[0],d:3,m:8,t:'static',md:0,sz:[2500,5000],n:'Langsung funded, Max DD tetap 8%. Smart Exit 1%. Cap funded 4%.'},
+'One-Step':{ph:[9,0],d:4,m:7,t:'static',md:0,sz:SZ,n:'Satu fase evaluasi. Smart Exit 2%. Cap funded 5%.'},
+'Two-Step':{ph:[5,5,0],d:4,m:7,t:'static',md:0,sz:SZ,n:'Target sama di kedua fase. Smart Exit 2%. Cap funded 5%.'},
+'Starter Challenge':{ph:[8,0],d:3,m:6,t:'static',md:0,sz:[1000],n:'Profit split 100%. Cap funded: pilih 2% atau tanpa batas.'}}},
 'Exness':{p:{}},'HFM':{p:{}},'Valetax':{p:{}},'VT Markets':{p:{}},'Custom':{p:{}}};
 // Tema & background
 function theme(){const{p,s,fx}=S.th,r=document.documentElement.style;r.setProperty('--p',p);r.setProperty('--s',s);
@@ -115,8 +124,13 @@ $('md').onclick=e=>{if(e.target.id==='md')cl()};
 // Aturan prop firm (dihitung dari trade closed)
 function ru(a){const L=S.t.filter(t=>t.a===a.id).sort((x,y)=>x.date<y.date?-1:1),tot=L.reduce((s,t)=>s+t.r,0),eq=a.size+tot,
 dp=L.filter(t=>t.date===ds(new Date())).reduce((s,t)=>s+t.r,0);let pk=a.size,e=a.size;L.forEach(t=>{e+=t.r;pk=Math.max(pk,e)});
-return{tot,eq,dlu:Math.max(0,-dp),dl:a.size*a.daily/100,ml:a.size*a.max/100,dd:Math.max(0,a.dd==='trailing'?pk-eq:a.size-eq),days:new Set(L.map(t=>t.date)).size,tg:a.size*a.target/100}}
-const lg=a=>`<span class="lg">${esc((a.firm||'?')[0])}<img src="${a.firm.toLowerCase().replace(/[^a-z0-9]/g,'')}.png" alt="" onerror="this.remove()"></span>`;
+const po=S.po.filter(p=>p.acc===a.id),pt=po.reduce((q,p)=>q+p.amt,0);let fl=a.size-a.size*a.max/100;
+if(a.dd==='soft'&&a.sa){const td=ds(new Date()),tg=a.size*a.sa/100,bf=a.size*a.daily/100;
+for(const d of new Set(L.map(t=>t.date))){if(d>=td)continue;const pf=L.filter(t=>t.date<=d).reduce((q,t)=>q+t.r,0)+po.filter(p=>p.date<=d).reduce((q,p)=>q+p.amt,0);if(pf>=tg)fl=Math.max(fl,a.size+.25*Math.max(0,pf-bf))}
+if(tot+pt>=tg)fl=Math.max(fl,a.size)}
+return{fl,tot,eq,dlu:Math.max(0,-dp),dl:a.size*a.daily/100,ml:a.size*a.max/100,dd:Math.max(0,a.dd==='trailing'?pk-eq:a.dd==='soft'?a.size*a.max/100-(eq-pt-fl):a.size-eq),days:new Set(L.map(t=>t.date)).size,tg:a.size*a.target/100}}
+const lf=f=>{const q=f.toLowerCase().replace(/[^a-z0-9]/g,'');return q==='propanium'?'prop':q};
+const lg=a=>`<span class="lg">${esc((a.firm||'?')[0])}<img src="${lf(a.firm)}.png" alt="" onerror="this.remove()"></span>`;
 const bk=(l,t,p,c)=>`<div class="bl"><span>${l}</span><span>${t}</span></div><div class="bar"><i style="width:${Math.min(100,Math.max(0,p*100))}%;background:${c}"></i></div>`;
 // Navigasi
 function show(p){if(innerWidth<=760)sb(true);if(!cur()&&!['accounts','settings'].includes(p))p='accounts';pgc=p;
@@ -129,29 +143,29 @@ function rA(){$('pg-accounts').innerHTML=`<h2>Pilih <span style="color:var(--s)"
 const pick=id=>{S.cur=id;save();show('overview')};
 function del(id){if(!confirm('Hapus akun ini beserta semua trade dan payout-nya?'))return;S.a=S.a.filter(a=>a.id!==id);S.t=S.t.filter(t=>t.a!==id);S.po=S.po.filter(t=>t.acc!==id);if(S.cur===id)S.cur=null;save();rA()}
 let fpx;
-const FK=f=>Object.keys(T[f].p).length>0,fsub=f=>f==='Custom'?'Broker lain · logo ikut huruf pertama':FK(f)?'Prop Firm':'Broker',sub=a=>a.k==='free'?`${a.firm} · Akun biasa`:`${a.firm} · ${a.prog} · Fase ${a.phase+1}`;
+const FK=f=>Object.keys(T[f].p).length>0,fsub=f=>f==='Custom'?'Broker lain · logo ikut huruf pertama':FK(f)?'Prop Firm':'Broker',sub=a=>a.k==='free'?`${a.firm} · Akun biasa`:`${a.firm} · ${a.prog} · ${a.pl||'Fase '+(a.phase+1)}`;
 function addAcc(){md(`<label>${L('briefcase','Firm / Broker')}<button class="btn pk" id="afb" onclick="openSh()"></button></label><input type="hidden" id="af" value="The5ers">
 <div class="g2" style="margin-top:10px"><label class="f" id="acn" style="display:none">${L('user','Nama broker')}<input id="abn" placeholder="mis. Exness"></label>
 <label id="apl">${L('crown','Program')}<select id="ap"></select></label><label id="ahl">${L('tag','Fase')}<select id="ah"></select></label>
-<label>${L('growth','Ukuran akun')}<input id="as" type="number" value="10000"></label><label>${L('user','Nama akun')}<input id="an" placeholder="mis. Hyper Growth 10K"></label>
+<label>${L('growth','Ukuran akun')}<input id="as" type="number" value="10000"><div id="szc" class="sw"></div></label><label>${L('user','Nama akun')}<input id="an" placeholder="mis. Hyper Growth 10K"></label>
 <label>${L('target','Target profit %')}<input id="at" type="number" step="any"></label><label>${L('shield','Daily loss %')}<input id="ad" type="number" step="any"></label><label>${L('chart','Max loss %')}<input id="am" type="number" step="any"></label>
-<label>${L('list','Tipe drawdown')}<select id="ay"><option>static</option><option>trailing</option></select></label><label class="f">${L('calendar','Minimum hari trading')}<input id="ai" type="number"></label></div>
+<label>${L('list','Tipe drawdown')}<select id="ay"><option value="static">static</option><option value="trailing">trailing</option><option value="soft">soft trail</option></select></label><label id="asl" style="display:none">${L('target','Soft trail setelah profit %')}<input id="asa" type="number" step="any"></label><label class="f">${L('calendar','Minimum hari trading')}<input id="ai" type="number"></label></div>
 <p class="nchip">${ic('info')}<span id="ano"></span></p><div class="ar"><button class="btn" onclick="cl()">Batal</button><button class="btn pr" onclick="saveAcc()">${ic('send')} Simpan</button></div>`,'Tambah akun','plus');
 const f=()=>$('af').value,pr=()=>T[f()].p[$('ap').value],
 fp=()=>{const k=FK(f());$('afb').innerHTML=lg({firm:f()})+`<span style="flex:1;text-align:left"><b>${f()}</b><br><small class="mu">${fsub(f())}</small></span>${ic('chev',16)}`;
 $('apl').style.display=$('ahl').style.display=k?'':'none';$('acn').style.display=f()==='Custom'?'':'none';
 if(k){$('ap').innerHTML=Object.keys(T[f()].p).map(x=>`<option>${x}</option>`).join('');fh()}else fr()},
-fh=()=>{$('ah').innerHTML=pr().ph.map((_,i)=>`<option value="${i}">Fase ${i+1}</option>`).join('');fr()},
-fr=()=>{const k=FK(f()),x=k?pr():{ph:[0],d:0,m:0,t:'static',md:0,n:'Akun biasa: semua aturan opsional. Isi hanya kalau kamu mau batas disiplin pribadi, 0 = nonaktif.'};$('at').value=x.ph[k?+$('ah').value:0];$('ad').value=x.d;$('am').value=x.m;$('ay').value=x.t;$('ai').value=x.md;$('ano').textContent=x.n};
-$('ap').onchange=fh;$('ah').onchange=fr;fpx=fp;fp()}
+fh=()=>{$('ah').innerHTML=pr().ph.map((t,i)=>`<option value="${i}">${t===0?'Funded':'Fase '+(i+1)}</option>`).join('');fr()},
+fr=()=>{const k=FK(f()),x=k?pr():{ph:[0],d:0,m:0,t:'static',md:0,n:'Akun biasa: semua aturan opsional. Isi hanya kalau kamu mau batas disiplin pribadi, 0 = nonaktif.'};$('at').value=x.ph[k?+$('ah').value:0];$('ad').value=x.d;$('am').value=x.m;$('ay').value=x.t;$('asa').value=x.sa||0;$('asl').style.display=x.t==='soft'?'':'none';$('ai').value=x.md;$('ano').textContent=x.n;if(x.sz&&!x.sz.includes(+$('as').value))$('as').value=x.sz[0];$('szc').innerHTML=(x.sz||[]).map(v=>`<button type="button" class="btn" onclick="$('as').value=${v}">$${fk(v)}</button>`).join('')};
+$('ap').onchange=fh;$('ah').onchange=fr;$('ay').onchange=()=>{$('asl').style.display=$('ay').value==='soft'?'':'none'};fpx=fp;fp()}
 function openSh(){const h=$('sh');h.innerHTML=`<div class="sh1"><div class="mh"><button class="btn" onclick="closeSh()" aria-label="Kembali">${ic('x')}</button><h3 style="text-align:center">Pilih broker</h3><span style="width:40px"></span></div><div class="srch">${ic('search')}<input id="sq" placeholder="Cari firm atau broker" oninput="shl()"></div><div id="sl"></div></div>`;h.classList.add('on');shl()}
 function shl(){const q=$('sq').value.toLowerCase();$('sl').innerHTML=Object.keys(T).filter(f=>f.toLowerCase().includes(q)).map(f=>`<div class="row" onclick="pickF('${f}')">${lg({firm:f})}<div><b>${f}</b><div class="mu">${fsub(f)}</div></div></div>`).join('')||'<p class="mu">Tidak ditemukan. Pilih Custom untuk broker lain.</p>'}
 const closeSh=()=>$('sh').classList.remove('on'),pickF=f=>{$('af').value=f;closeSh();fpx()};
 function saveAcc(){const g=i=>$(i).value,id=Date.now(),f=g('af'),k=FK(f),fn=f==='Custom'?(g('abn').trim()||'Custom'):f;
-S.a.push({id,k:k?'prop':'free',firm:fn,prog:k?g('ap'):'Akun biasa',name:g('an')||(k?g('ap'):fn),size:+g('as')||0,phase:k?+g('ah'):0,target:+g('at')||0,daily:+g('ad')||0,max:+g('am')||0,dd:g('ay'),md:+g('ai')||0});S.cur=id;save();cl();show('overview')}
+S.a.push({id,k:k?'prop':'free',firm:fn,prog:k?g('ap'):'Akun biasa',name:g('an')||(k?g('ap'):fn),size:+g('as')||0,phase:k?+g('ah'):0,target:+g('at')||0,daily:+g('ad')||0,max:+g('am')||0,dd:g('ay'),md:+g('ai')||0,pl:k?$('ah').selectedOptions[0].text:'',sa:+g('asa')||0});S.cur=id;save();cl();show('overview')}
 // Overview + kalender
 function rO(){const a=cur(),r=ru(a),on=a.target||a.daily||a.max,st=a.max&&r.dd>=r.ml?['Max loss tercapai','r']:a.daily&&r.dlu>=r.dl?['Daily loss tercapai','r']:a.target&&r.tot>=r.tg&&r.days>=a.md?['Target tercapai','g']:['Aman','g'],
-b=[a.target?bk('Profit ke target',`${fk(r.tot)} / ${fk(r.tg)}`,r.tot/r.tg,'var(--s)'):'',a.daily?bk('Daily loss hari ini',`${fk(r.dlu)} / ${fk(r.dl)}`,r.dlu/r.dl,col(r.dlu/r.dl)):'',a.max?bk(`Max loss (${a.dd})`,`${fk(r.dd)} / ${fk(r.ml)}`,r.dd/r.ml,col(r.dd/r.ml)):'',a.md?bk('Hari trading',`${r.days} / ${a.md}`,r.days/a.md,'var(--s)'):''].filter(Boolean).map(x=>`<div>${x}</div>`).join('');
+b=[a.target?bk('Profit ke target',`${fk(r.tot)} / ${fk(r.tg)}`,r.tot/r.tg,'var(--s)'):'',a.daily?bk('Daily loss hari ini',`${fk(r.dlu)} / ${fk(r.dl)}`,r.dlu/r.dl,col(r.dlu/r.dl)):'',a.max?bk(`Max loss (${a.dd==='soft'?'soft trail · batas '+fk(r.fl):a.dd})`,`${fk(r.dd)} / ${fk(r.ml)}`,r.dd/r.ml,col(r.dd/r.ml)):'',a.md?bk('Hari trading',`${r.days} / ${a.md}`,r.days/a.md,'var(--s)'):''].filter(Boolean).map(x=>`<div>${x}</div>`).join('');
 $('pg-overview').innerHTML=(on?`<div class="pn"><div class="ct"><b style="text-align:left">Rules monitor</b><span class="tag ${st[1]}">${st[0]}</span></div><div class="g2">${b}</div><div class="mu">Dihitung dari trade closed, jadi floating tidak ikut. Anggap sebagai perkiraan.</div></div>`:'')+`<div class="pn" id="cal"></div>`;cal()}
 function cal(){const y=cm.getFullYear(),m=cm.getMonth(),fi=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),mp={};
 mine().forEach(t=>{(mp[t.date]=mp[t.date]||{s:0,n:0});mp[t.date].s+=t.r;mp[t.date].n++});
@@ -215,7 +229,9 @@ hr=(h,q,l)=>{const c=(1-Math.abs(2*l-1))*q,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2,
 function rl(){const el=document.querySelector('.lgo img');if(!el)return;if(S.th.lg==='orig'){if(el.dataset.f!=='1')el.src='logo.png';return}
 const sc=S.th.s;if(RL[sc]){el.src=RL[sc];return}const im=new Image();im.onload=()=>{try{const w=Math.min(600,im.width),h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
 const d=x.getImageData(0,0,w,h),a=d.data,[hs,ss]=rh(...hx(sc));
-for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;const[hh,sa,l]=rh(a[i],a[i+1],a[i+2]);if(sa>.28&&hh>15&&hh<65){const k=hr(hs,Math.min(1,sa*ss/.75),l);a[i]=k[0];a[i+1]=k[1];a[i+2]=k[2]}}
+let gc=0,vc=0;for(let i=0;i<a.length;i+=4){if(a[i+3]<20)continue;vc++;const[hh,sa]=rh(a[i],a[i+1],a[i+2]);if(sa>.28&&hh>15&&hh<65)gc++}
+const tn=gc<vc*.03,[sr,sg,sb]=hx(sc);
+for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;if(tn){const v=Math.max(a[i],a[i+1],a[i+2])/255*1.15;a[i]=a[i]*.35+sr*v*.65;a[i+1]=a[i+1]*.35+sg*v*.65;a[i+2]=a[i+2]*.35+sb*v*.65;continue}const[hh,sa,l]=rh(a[i],a[i+1],a[i+2]);if(sa>.28&&hh>15&&hh<65){const k=hr(hs,Math.min(1,sa*ss/.75),l);a[i]=k[0];a[i+1]=k[1];a[i+2]=k[2]}}
 x.putImageData(d,0,0);RL[sc]=c.toDataURL('image/png');el.src=RL[sc]}catch(e){}};im.src='logo.png'}
 theme();lp();show('accounts');
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
